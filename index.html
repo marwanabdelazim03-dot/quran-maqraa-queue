@@ -138,7 +138,7 @@
                     </div>
                     <div>
                         <p class="font-amiri text-gold-300 text-sm sm:text-base tracking-wide mb-0.5">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
-                        <h1 class="font-amiri text-2xl sm:text-4xl font-bold text-white leading-tight">مقرأة الراسخون لتصحيح التلاوة</h1>
+                        <h1 class="font-amiri text-3xl sm:text-4xl font-bold text-white leading-tight">مقرأة الراسخون لتصحيح التلاوة</h1>
                         <p class="text-emerald-100/90 text-xs sm:text-sm mt-1">نظام تنظيم الأدوار وحجز التذاكر الإلكتروني</p>
                     </div>
                 </div>
@@ -272,16 +272,10 @@
                         <p id="userSub" class="text-[11px] text-gray-500 truncate"></p>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <button type="button" id="notifBtn" onclick="enableNotifications()" class="hidden text-xs font-bold text-emerald-900 bg-gold-500/20 hover:bg-gold-500/30 border border-gold-400/50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer items-center gap-1.5">
-                        <i class="fa-solid fa-bell"></i>
-                        <span>تفعيل التنبيهات</span>
-                    </button>
-                    <button type="button" onclick="signOutUser()" class="text-xs font-bold text-gray-600 hover:text-red-600 bg-gray-100 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5">
-                        <i class="fa-solid fa-right-from-bracket"></i>
-                        <span>خروج</span>
-                    </button>
-                </div>
+                <button type="button" onclick="signOutUser()" class="text-xs font-bold text-gray-600 hover:text-red-600 bg-gray-100 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1.5">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>خروج</span>
+                </button>
             </div>
 
             <form id="bookingForm" class="hidden p-6 space-y-5">
@@ -369,10 +363,6 @@
                             </div>
                             <h3 id="nowReadingName" class="font-amiri text-2xl sm:text-3xl font-bold text-white">لا يوجد قارئ حالياً</h3>
                             <p id="nowReadingSubtitle" class="text-emerald-100/80 text-xs sm:text-sm mt-0.5">بانتظار بدء القراءة</p>
-                            <button id="finishBtn" type="button" onclick="finishMyTurn()" class="hidden mt-3 px-5 py-2.5 rounded-xl gold-gradient text-emerald-950 font-bold text-sm hover:brightness-105 active:scale-95 transition-all shadow-md items-center gap-2 cursor-pointer">
-                                <i class="fa-solid fa-circle-check"></i>
-                                <span>انتهيت من القراءة</span>
-                            </button>
                         </div>
                     </div>
 
@@ -407,7 +397,7 @@
             <p class="font-amiri text-sm text-emerald-900">«خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ»</p>
             <p class="flex items-center gap-1.5">
                 <i class="fa-brands fa-github text-emerald-900"></i>
-                <span>مشروع مفتوح المصدر لتنظيم مقارئ القرآن الكريم</span>
+                <span>نظام تنظيم أدوار مقرأة الراسخون لتصحيح التلاوة</span>
             </p>
         </div>
     </footer>
@@ -490,7 +480,7 @@
 
     <script>
         // =====================================================
-        //  إعدادات Firebase  ←  الصق بيانات مشروعك هنا (انظر الشرح)
+        //  إعدادات Firebase
         // =====================================================
         const firebaseConfig = {
             apiKey: "AIzaSyCijpoelhtlb0ZOLYkdQJBMT-Aro56YQ18",
@@ -504,6 +494,7 @@
         // =====================================================
 
         const MAX_SLOTS = 50;
+        const APP_NAME = 'مقرأة الراسخون لتصحيح التلاوة';
         // المشرف الرئيسي (يجب أن يطابق الإيميل المكتوب في قواعد Firebase)
         const OWNER_EMAIL = 'marwanahmed2006.0@gmail.com';
         let auth = null;
@@ -525,8 +516,6 @@
         let db = null;
         let queueRef = null;
         let isSubmitting = false;
-        let prevReadingKey = null;
-        let prevNextKey = null;
 
         // منع حقن HTML من الأسماء المدخلة (لأن القائمة صارت مشتركة بين الجميع)
         function escapeHtml(str) {
@@ -556,12 +545,12 @@
                 auth = firebase.auth();
                 queueRef = db.ref('queue');
 
-
                 auth.onAuthStateChanged(user => {
                     currentUser = user;
                     watchAdmins();
                     renderAuth();
                     renderAll();
+                    checkMyTurn();
                 });
 
                 // مزامنة لحظية: أي تغيير عند أي شخص يظهر عند الجميع
@@ -569,24 +558,8 @@
                     const list = [];
                     snap.forEach(child => { list.push(child.val()); });
                     queue = list;
-
-                    const cr = list.find(q => q.status === 'reading');
-                    const key = cr ? cr.slot + ':' + (cr.startedAt || '') : null;
-                    if (key && key !== prevReadingKey && currentUser && cr.uid === currentUser.uid) {
-                        showToast('جاء دورك الآن، تفضّل بالقراءة', 'success');
-                        notifyUser('جاء دورك الآن في مقرأة الراسخون', 'تفضّل بالقراءة');
-                    }
-                    prevReadingKey = key;
-
-                    // تنبيه "أنت التالي" لصاحب الدور القادم مباشرةً
-                    const nextW = [...list].sort((a, b) => a.slot - b.slot).find(q => q.status === 'waiting');
-                    const nextKey = (cr && nextW) ? nextW.slot + ':' + nextW.uid : null;
-                    if (nextKey && nextKey !== prevNextKey && currentUser && nextW.uid === currentUser.uid) {
-                        notifyUser('دورك هو التالي', 'استعد للقراءة بعد القارئ الحالي');
-                    }
-                    prevNextKey = nextKey;
-
                     renderAll();
+                    checkMyTurn();
                 }, err => {
                     console.error(err);
                     showBanner('تعذر قراءة البيانات. تأكد من قواعد Firebase (Rules).', 'error');
@@ -649,6 +622,58 @@
                 toast.classList.add('opacity-0', 'translate-y-2');
                 setTimeout(() => toast.remove(), 300);
             }, 3200);
+        }
+
+        // ---------- إشعارات قرب الدور ----------
+        const notifiedState = {};
+
+        function requestNotifyPermission() {
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission();
+            }
+        }
+
+        function beep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                [0, 0.25, 0.5].forEach(t => {
+                    const o = ctx.createOscillator(), g = ctx.createGain();
+                    o.frequency.value = 880;
+                    o.connect(g); g.connect(ctx.destination);
+                    g.gain.setValueAtTime(0.2, ctx.currentTime + t);
+                    o.start(ctx.currentTime + t);
+                    o.stop(ctx.currentTime + t + 0.15);
+                });
+            } catch (e) {}
+        }
+
+        function notifyUser(msg) {
+            showToast(msg, 'info');
+            beep();
+            if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try { new Notification(APP_NAME, { body: msg }); } catch (e) {}
+            }
+            const old = document.title;
+            document.title = '🔔 ' + msg;
+            setTimeout(() => document.title = old, 8000);
+        }
+
+        function checkMyTurn() {
+            if (!currentUser) return;
+            queue.filter(q => q.uid === currentUser.uid && q.status !== 'completed').forEach(e => {
+                let key = null, msg = '';
+                if (e.status === 'reading') {
+                    key = 'now'; msg = `جاء دورك الآن (#${e.slot}) تفضل بالقراءة`;
+                } else {
+                    const ahead = queue.filter(q => q.status === 'waiting' && q.slot < e.slot).length;
+                    if (ahead <= 1) { key = 'soon'; msg = `اقترب دورك (#${e.slot}) استعد من فضلك`; }
+                }
+                if (key && notifiedState[e.slot] !== key) {
+                    notifiedState[e.slot] = key;
+                    notifyUser(msg);
+                }
+            });
         }
 
         // Switch booking mode
@@ -796,6 +821,7 @@
                 document.getElementById('slotInfoText').classList.add('hidden');
 
                 openTicketModal(newTicket);
+                requestNotifyPermission();
                 showToast(`تم حجز الدور رقم #${targetSlot} بنجاح!`);
             } catch (err) {
                 console.error(err);
@@ -831,20 +857,15 @@
             const nextWaiting = sorted.find(item => item.status === 'waiting');
 
             const updates = {};
-            if (current) updates[`queue/${current.slot}/status`] = 'completed';
-            if (nextWaiting) {
-                updates[`queue/${nextWaiting.slot}/status`] = 'reading';
-                updates['turn'] = nextWaiting.uid;
-            } else {
-                updates['turn'] = null;
-            }
+            if (current) updates[`${current.slot}/status`] = 'completed';
+            if (nextWaiting) updates[`${nextWaiting.slot}/status`] = 'reading';
 
             if (!nextWaiting && !current) {
                 showToast('لا يوجد قراء في قائمة الانتظار', 'info');
                 return;
             }
 
-            db.ref().update(updates).then(() => {
+            queueRef.update(updates).then(() => {
                 if (nextWaiting) showToast(`يتفضل الآن: ${nextWaiting.name} (الدور #${nextWaiting.slot})`);
                 else showToast('لا يوجد قراء آخرون في قائمة الانتظار', 'info');
             }).catch(err => {
@@ -866,7 +887,7 @@
         }
         function confirmResetQueue() {
             if (!db || !isAdmin()) return;
-            db.ref().update({ queue: null, turn: null }).then(() => {
+            queueRef.remove().then(() => {
                 closeResetModal();
                 showToast('تم تصفير القائمة', 'info');
             }).catch(err => {
@@ -896,11 +917,6 @@
             document.getElementById('nowReadingSubtitle').textContent = currentReader
                 ? `وقت التسجيل: ${currentReader.time}`
                 : 'بانتظار بدء القراءة';
-
-            const finishBtn = document.getElementById('finishBtn');
-            const mineReading = !!(currentReader && currentUser && currentReader.uid === currentUser.uid);
-            finishBtn.classList.toggle('hidden', !mineReading);
-            finishBtn.classList.toggle('inline-flex', mineReading);
 
             // Render slot picker if open
             if (bookingMode === 'custom') {
@@ -1053,7 +1069,6 @@
 
             authBox.classList.add('hidden');
             userBar.classList.remove('hidden');
-            updateNotifBtn();
             form.classList.remove('hidden');
 
             const guest = currentUser.isAnonymous;
@@ -1132,18 +1147,13 @@
 
         function adminSetStatus(slot, status) {
             if (!db || !isAdmin()) return;
-            const entry = getSlotEntry(slot);
-            if (!entry) return;
             const updates = {};
             if (status === 'reading') {
                 const current = queue.find(q => q.status === 'reading' && q.slot !== slot);
-                if (current) updates[`queue/${current.slot}/status`] = 'completed';
-                updates['turn'] = entry.uid;
-            } else if (entry.status === 'reading') {
-                updates['turn'] = null;
+                if (current) updates[`${current.slot}/status`] = 'completed';
             }
-            updates[`queue/${slot}/status`] = status;
-            db.ref().update(updates).catch(err => {
+            updates[`${slot}/status`] = status;
+            queueRef.update(updates).catch(err => {
                 console.error(err);
                 showToast('تعذر تحديث الحالة', 'error');
             });
@@ -1151,10 +1161,7 @@
 
         function adminDelete(slot) {
             if (!db || !isAdmin()) return;
-            const entry = getSlotEntry(slot);
-            const updates = { [`queue/${slot}`]: null };
-            if (entry && entry.status === 'reading') updates['turn'] = null;
-            db.ref().update(updates).then(() => {
+            queueRef.child(String(slot)).remove().then(() => {
                 showToast(`تم حذف الدور #${slot}`, 'info');
             }).catch(err => {
                 console.error(err);
@@ -1166,119 +1173,12 @@
         function cancelMyBooking(slot) {
             if (!db || !currentUser) return;
             queueRef.child(String(slot)).remove().then(() => {
+                delete notifiedState[slot];
                 showToast(`تم إلغاء الدور #${slot}`, 'info');
             }).catch(err => {
                 console.error(err);
                 showToast('تعذر إلغاء الحجز', 'error');
             });
-        }
-
-        // ---------- التنبيهات ----------
-        const baseTitle = document.title;
-        let flashTimer = null;
-
-        function notifSupported() { return 'Notification' in window; }
-
-        function updateNotifBtn() {
-            const b = document.getElementById('notifBtn');
-            if (!b) return;
-            if (notifSupported() && Notification.permission === 'default') {
-                b.classList.remove('hidden');
-                b.classList.add('flex');
-            } else {
-                b.classList.add('hidden');
-                b.classList.remove('flex');
-            }
-        }
-
-        function enableNotifications() {
-            if (!notifSupported()) {
-                showToast('متصفحك لا يدعم التنبيهات', 'error');
-                return;
-            }
-            Notification.requestPermission().then(p => {
-                updateNotifBtn();
-                showToast(p === 'granted' ? 'تم تفعيل التنبيهات' : 'لم يتم السماح بالتنبيهات من المتصفح', p === 'granted' ? 'success' : 'error');
-            });
-        }
-
-        function beep() {
-            try {
-                const Ctx = window.AudioContext || window.webkitAudioContext;
-                if (!Ctx) return;
-                const ctx = new Ctx();
-                [880, 1100].forEach((freq, i) => {
-                    const o = ctx.createOscillator();
-                    const g = ctx.createGain();
-                    o.frequency.value = freq;
-                    g.gain.value = 0.15;
-                    o.connect(g); g.connect(ctx.destination);
-                    o.start(ctx.currentTime + i * 0.25);
-                    o.stop(ctx.currentTime + i * 0.25 + 0.2);
-                });
-            } catch (e) {}
-        }
-
-        function flashTitle(msg) {
-            if (flashTimer) return;
-            let on = false;
-            flashTimer = setInterval(() => {
-                document.title = on ? baseTitle : '🔔 ' + msg;
-                on = !on;
-            }, 1000);
-        }
-
-        document.addEventListener('visibilitychange', () => {
-            if (!document.hidden && flashTimer) {
-                clearInterval(flashTimer);
-                flashTimer = null;
-                document.title = baseTitle;
-            }
-        });
-
-        function notifyUser(title, body) {
-            beep();
-            try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
-            if (document.hidden) {
-                flashTitle(title);
-                if (notifSupported() && Notification.permission === 'granted') {
-                    try { new Notification(title, { body, tag: 'maqraa-turn', requireInteraction: true }); } catch (e) {}
-                }
-            }
-        }
-
-        // ---------- إنهاء القراءة والانتقال التلقائي ----------
-        let finishing = false;
-
-        function finishMyTurn() {
-            if (!db || !currentUser || finishing) return;
-            const cur = queue.find(q => q.status === 'reading' && q.uid === currentUser.uid);
-            if (!cur) {
-                showToast('ليس دورك الآن', 'error');
-                return;
-            }
-            const next = [...queue]
-                .sort((a, b) => a.slot - b.slot)
-                .find(q => q.status === 'waiting' && q.slot !== cur.slot);
-
-            const updates = { [`queue/${cur.slot}/status`]: 'completed' };
-            if (next) {
-                updates[`queue/${next.slot}/status`] = 'reading';
-                updates['turn'] = next.uid;
-            } else {
-                updates['turn'] = null;
-            }
-
-            finishing = true;
-            db.ref().update(updates).then(() => {
-                showToast(next ? `جزاك الله خيراً، انتقل الدور إلى: ${next.name} (#${next.slot})` : 'جزاك الله خيراً، لا يوجد قراء آخرون في الانتظار');
-            }).catch(err => {
-                console.error(err);
-                // احتياطي: أنهِ دورك فقط وسيبدأ التالي عند ضغط المشرف على "الدور التالي"
-                return db.ref('queue/' + cur.slot + '/status').set('completed').then(() => {
-                    showToast('انتهى دورك. سيبدأ التالي عندما يضغط المشرف "الدور التالي"', 'info');
-                }).catch(() => showToast('تعذر إنهاء الدور', 'error'));
-            }).then(() => { finishing = false; });
         }
 
         // ---------- إدارة المشرفين ----------
