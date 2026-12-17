@@ -204,6 +204,25 @@
                     </button>
                 </div>
             </div>
+            <!-- إدارة المشرفين (للمشرف الرئيسي فقط) -->
+            <div id="adminManage" class="hidden px-4 sm:px-5 pt-4 sm:pt-5">
+                <div class="rounded-2xl border border-gold-400/40 bg-cream-50 p-4 space-y-3">
+                    <div class="flex items-center gap-2 text-sm font-bold text-emerald-950">
+                        <i class="fa-solid fa-user-plus text-gold-600"></i>
+                        <span>إدارة المشرفين</span>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input id="newAdminEmail" type="email" dir="ltr" placeholder="example@gmail.com"
+                            class="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20 outline-none text-sm">
+                        <button type="button" onclick="addAdmin()" class="px-4 py-2.5 rounded-xl islamic-gradient text-white font-bold text-sm cursor-pointer border border-gold-400/30 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-plus text-gold-400"></i>
+                            <span>إضافة مشرف</span>
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-gray-500">يجب أن يدخل المشرف الجديد بزر Google وبنفس هذا الإيميل.</p>
+                    <div id="adminsListBox" class="flex flex-wrap gap-2"></div>
+                </div>
+            </div>
             <div id="adminList" class="p-4 sm:p-5 grid gap-2 max-h-[360px] overflow-y-auto"></div>
         </section>
 
@@ -475,15 +494,20 @@
         // =====================================================
 
         const MAX_SLOTS = 50;
-        // المشرف الوحيد (يجب أن يطابق الإيميل المكتوب في قواعد Firebase)
-        const ADMIN_EMAIL = 'marwanahmed2006.0@gmail.com';
+        // المشرف الرئيسي (يجب أن يطابق الإيميل المكتوب في قواعد Firebase)
+        const OWNER_EMAIL = 'marwanahmed2006.0@gmail.com';
         let auth = null;
         let currentUser = null;
+        let adminFlag = false;   // هل المستخدم مشرف مضاف من لوحة المشرف
+        let adminsList = {};     // قائمة المشرفين (يراها المشرف الرئيسي فقط)
+        let adminRefMine = null, adminRefAll = null;
 
-        function isAdmin() {
-            return !!(currentUser && !currentUser.isAnonymous && currentUser.emailVerified &&
-                (currentUser.email || '').toLowerCase() === ADMIN_EMAIL);
+        function emailKey(email) { return String(email).trim().toLowerCase().replace(/\./g, ','); }
+        function isVerifiedGoogleUser() {
+            return !!(currentUser && !currentUser.isAnonymous && currentUser.emailVerified && currentUser.email);
         }
+        function isOwner() { return isVerifiedGoogleUser() && currentUser.email.toLowerCase() === OWNER_EMAIL; }
+        function isAdmin() { return isOwner() || (isVerifiedGoogleUser() && adminFlag); }
 
         let bookingMode = 'next'; // 'next' | 'custom'
         let selectedCustomSlot = null;
@@ -522,6 +546,7 @@
 
                 auth.onAuthStateChanged(user => {
                     currentUser = user;
+                    watchAdmins();
                     renderAuth();
                     renderAll();
                 });
@@ -1021,6 +1046,14 @@
             }
             panel.classList.remove('hidden');
 
+            const manage = document.getElementById('adminManage');
+            if (isOwner()) {
+                manage.classList.remove('hidden');
+                renderAdminsList();
+            } else {
+                manage.classList.add('hidden');
+            }
+
             const list = document.getElementById('adminList');
             if (queue.length === 0) {
                 list.innerHTML = '<p class="text-center text-sm text-gray-500 py-4">لا توجد حجوزات بعد</p>';
@@ -1088,6 +1121,72 @@
             }).catch(err => {
                 console.error(err);
                 showToast('تعذر إلغاء الحجز', 'error');
+            });
+        }
+
+        // ---------- إدارة المشرفين ----------
+        function watchAdmins() {
+            if (adminRefMine) { adminRefMine.off(); adminRefMine = null; }
+            if (adminRefAll) { adminRefAll.off(); adminRefAll = null; }
+            adminFlag = false;
+            adminsList = {};
+            if (!db || !isVerifiedGoogleUser()) return;
+
+            adminRefMine = db.ref('admins/' + emailKey(currentUser.email));
+            adminRefMine.on('value', snap => {
+                adminFlag = snap.exists();
+                renderAll();
+            }, () => { adminFlag = false; });
+
+            if (isOwner()) {
+                adminRefAll = db.ref('admins');
+                adminRefAll.on('value', snap => {
+                    adminsList = snap.val() || {};
+                    renderAdmin();
+                }, () => {});
+            }
+        }
+
+        function renderAdminsList() {
+            const box = document.getElementById('adminsListBox');
+            const keys = Object.keys(adminsList);
+            const owner = `<span class="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-900 text-gold-300 px-3 py-1.5 rounded-full" dir="ltr"><i class="fa-solid fa-crown"></i>${escapeHtml(OWNER_EMAIL)}</span>`;
+            const others = keys.map(k => `
+                <span class="inline-flex items-center gap-2 text-xs font-bold bg-white text-emerald-950 border border-gold-400/50 px-3 py-1.5 rounded-full" dir="ltr">
+                    ${escapeHtml(adminsList[k])}
+                    <button type="button" onclick="removeAdmin('${escapeHtml(k)}')" class="text-red-600 hover:text-red-700 cursor-pointer" title="إزالة"><i class="fa-solid fa-xmark"></i></button>
+                </span>`).join('');
+            box.innerHTML = owner + others;
+        }
+
+        function addAdmin() {
+            if (!db || !isOwner()) return;
+            const input = document.getElementById('newAdminEmail');
+            const email = input.value.trim().toLowerCase();
+            if (!/^[a-z0-9._%+\-]+@[a-z0-9\-]+(\.[a-z0-9\-]+)*\.[a-z]{2,}$/.test(email)) {
+                showToast('اكتب إيميل صحيح', 'error');
+                return;
+            }
+            if (email === OWNER_EMAIL) {
+                showToast('هذا هو المشرف الرئيسي بالفعل', 'info');
+                return;
+            }
+            db.ref('admins/' + emailKey(email)).set(email).then(() => {
+                input.value = '';
+                showToast('تمت إضافة المشرف');
+            }).catch(err => {
+                console.error(err);
+                showToast('تعذر إضافة المشرف. تأكد من نشر القواعد الجديدة', 'error');
+            });
+        }
+
+        function removeAdmin(key) {
+            if (!db || !isOwner()) return;
+            db.ref('admins/' + key).remove().then(() => {
+                showToast('تمت إزالة المشرف', 'info');
+            }).catch(err => {
+                console.error(err);
+                showToast('تعذر إزالة المشرف', 'error');
             });
         }
 
