@@ -204,29 +204,6 @@
                     </button>
                 </div>
             </div>
-            <!-- الانتقال التلقائي -->
-            <div class="px-4 sm:px-5 pt-4 sm:pt-5">
-                <div class="rounded-2xl border border-gold-400/40 bg-cream-50 p-4 flex flex-wrap items-center justify-between gap-3">
-                    <div class="flex items-center gap-2 text-sm font-bold text-emerald-950">
-                        <i class="fa-solid fa-stopwatch text-gold-600"></i>
-                        <span>الانتقال التلقائي بين القراء</span>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-4">
-                        <label class="flex items-center gap-2 text-sm cursor-pointer">
-                            <input id="autoToggle" type="checkbox" class="w-4 h-4 accent-emerald-900 cursor-pointer" onchange="saveAutoSettings()">
-                            <span>تفعيل</span>
-                        </label>
-                        <label class="flex items-center gap-2 text-sm">
-                            <span>مدة كل قارئ</span>
-                            <input id="autoMinutes" type="number" min="1" max="120" value="10" onchange="saveAutoSettings()"
-                                class="w-20 px-2 py-1.5 rounded-lg border border-gray-200 bg-white focus:border-gold-500 outline-none text-sm text-center">
-                            <span>دقيقة</span>
-                        </label>
-                    </div>
-                    <p class="w-full text-[11px] text-gray-500">يتم التبديل من متصفح المشرف، لذلك اترك صفحة المشرف مفتوحة أثناء المقرأة. زر "الدور التالي" يظل متاحاً للتخطي اليدوي.</p>
-                </div>
-            </div>
-
             <!-- إدارة المشرفين (للمشرف الرئيسي فقط) -->
             <div id="adminManage" class="hidden px-4 sm:px-5 pt-4 sm:pt-5">
                 <div class="rounded-2xl border border-gold-400/40 bg-cream-50 p-4 space-y-3">
@@ -392,7 +369,10 @@
                             </div>
                             <h3 id="nowReadingName" class="font-amiri text-2xl sm:text-3xl font-bold text-white">لا يوجد قارئ حالياً</h3>
                             <p id="nowReadingSubtitle" class="text-emerald-100/80 text-xs sm:text-sm mt-0.5">بانتظار بدء القراءة</p>
-                            <p id="nowReadingTimer" dir="ltr" class="hidden mt-2 inline-flex items-center gap-2 text-gold-300 font-amiri text-2xl font-bold"></p>
+                            <button id="finishBtn" type="button" onclick="finishMyTurn()" class="hidden mt-3 px-5 py-2.5 rounded-xl gold-gradient text-emerald-950 font-bold text-sm hover:brightness-105 active:scale-95 transition-all shadow-md items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <span>انتهيت من القراءة</span>
+                            </button>
                         </div>
                     </div>
 
@@ -545,9 +525,6 @@
         let db = null;
         let queueRef = null;
         let isSubmitting = false;
-        let settings = { auto: false, minutes: 10 };
-        let serverOffset = 0;
-        let lastAutoKey = null;
         let prevReadingKey = null;
         let prevNextKey = null;
 
@@ -579,13 +556,6 @@
                 auth = firebase.auth();
                 queueRef = db.ref('queue');
 
-                db.ref('.info/serverTimeOffset').on('value', snap => { serverOffset = snap.val() || 0; });
-                db.ref('settings').on('value', snap => {
-                    const v = snap.val() || {};
-                    settings = { auto: !!v.auto, minutes: Number(v.minutes) > 0 ? Number(v.minutes) : 10 };
-                    renderSettings();
-                    tick();
-                });
 
                 auth.onAuthStateChanged(user => {
                     currentUser = user;
@@ -861,10 +831,12 @@
             const nextWaiting = sorted.find(item => item.status === 'waiting');
 
             const updates = {};
-            if (current) updates[`${current.slot}/status`] = 'completed';
+            if (current) updates[`queue/${current.slot}/status`] = 'completed';
             if (nextWaiting) {
-                updates[`${nextWaiting.slot}/status`] = 'reading';
-                updates[`${nextWaiting.slot}/startedAt`] = firebase.database.ServerValue.TIMESTAMP;
+                updates[`queue/${nextWaiting.slot}/status`] = 'reading';
+                updates['turn'] = nextWaiting.uid;
+            } else {
+                updates['turn'] = null;
             }
 
             if (!nextWaiting && !current) {
@@ -872,7 +844,7 @@
                 return;
             }
 
-            queueRef.update(updates).then(() => {
+            db.ref().update(updates).then(() => {
                 if (nextWaiting) showToast(`يتفضل الآن: ${nextWaiting.name} (الدور #${nextWaiting.slot})`);
                 else showToast('لا يوجد قراء آخرون في قائمة الانتظار', 'info');
             }).catch(err => {
@@ -894,7 +866,7 @@
         }
         function confirmResetQueue() {
             if (!db || !isAdmin()) return;
-            queueRef.remove().then(() => {
+            db.ref().update({ queue: null, turn: null }).then(() => {
                 closeResetModal();
                 showToast('تم تصفير القائمة', 'info');
             }).catch(err => {
@@ -924,7 +896,11 @@
             document.getElementById('nowReadingSubtitle').textContent = currentReader
                 ? `وقت التسجيل: ${currentReader.time}`
                 : 'بانتظار بدء القراءة';
-            tick();
+
+            const finishBtn = document.getElementById('finishBtn');
+            const mineReading = !!(currentReader && currentUser && currentReader.uid === currentUser.uid);
+            finishBtn.classList.toggle('hidden', !mineReading);
+            finishBtn.classList.toggle('inline-flex', mineReading);
 
             // Render slot picker if open
             if (bookingMode === 'custom') {
@@ -1111,7 +1087,6 @@
             }
             panel.classList.remove('hidden');
 
-            renderSettings();
             const manage = document.getElementById('adminManage');
             if (isOwner()) {
                 manage.classList.remove('hidden');
@@ -1157,14 +1132,18 @@
 
         function adminSetStatus(slot, status) {
             if (!db || !isAdmin()) return;
+            const entry = getSlotEntry(slot);
+            if (!entry) return;
             const updates = {};
             if (status === 'reading') {
                 const current = queue.find(q => q.status === 'reading' && q.slot !== slot);
-                if (current) updates[`${current.slot}/status`] = 'completed';
+                if (current) updates[`queue/${current.slot}/status`] = 'completed';
+                updates['turn'] = entry.uid;
+            } else if (entry.status === 'reading') {
+                updates['turn'] = null;
             }
-            updates[`${slot}/status`] = status;
-            if (status === 'reading') updates[`${slot}/startedAt`] = firebase.database.ServerValue.TIMESTAMP;
-            queueRef.update(updates).catch(err => {
+            updates[`queue/${slot}/status`] = status;
+            db.ref().update(updates).catch(err => {
                 console.error(err);
                 showToast('تعذر تحديث الحالة', 'error');
             });
@@ -1172,7 +1151,10 @@
 
         function adminDelete(slot) {
             if (!db || !isAdmin()) return;
-            queueRef.child(String(slot)).remove().then(() => {
+            const entry = getSlotEntry(slot);
+            const updates = { [`queue/${slot}`]: null };
+            if (entry && entry.status === 'reading') updates['turn'] = null;
+            db.ref().update(updates).then(() => {
                 showToast(`تم حذف الدور #${slot}`, 'info');
             }).catch(err => {
                 console.error(err);
@@ -1265,81 +1247,39 @@
             }
         }
 
-        // ---------- الانتقال التلقائي ----------
-        function pad2(n) { return String(n).padStart(2, '0'); }
+        // ---------- إنهاء القراءة والانتقال التلقائي ----------
+        let finishing = false;
 
-        function nowMs() { return Date.now() + serverOffset; }
-
-        function renderSettings() {
-            const t = document.getElementById('autoToggle');
-            const m = document.getElementById('autoMinutes');
-            if (!t || !m) return;
-            t.checked = settings.auto;
-            if (document.activeElement !== m) m.value = settings.minutes;
-        }
-
-        function saveAutoSettings() {
-            if (!db || !isAdmin()) return;
-            let m = parseInt(document.getElementById('autoMinutes').value, 10);
-            if (!(m >= 1 && m <= 120)) m = settings.minutes;
-            db.ref('settings').set({
-                auto: document.getElementById('autoToggle').checked,
-                minutes: m
-            }).then(() => {
-                showToast(document.getElementById('autoToggle').checked ? `الانتقال التلقائي مفعّل (${m} دقيقة)` : 'تم إيقاف الانتقال التلقائي', 'info');
-            }).catch(err => {
-                console.error(err);
-                showToast('تعذر حفظ الإعدادات. تأكد من نشر القواعد الجديدة', 'error');
-            });
-        }
-
-        // العد التنازلي يظهر للجميع، والتبديل ينفذه المشرف فقط
-        function tick() {
-            const el = document.getElementById('nowReadingTimer');
-            if (!el) return;
-            const cur = queue.find(q => q.status === 'reading');
-            if (!settings.auto || !cur || !cur.startedAt) {
-                el.classList.add('hidden');
+        function finishMyTurn() {
+            if (!db || !currentUser || finishing) return;
+            const cur = queue.find(q => q.status === 'reading' && q.uid === currentUser.uid);
+            if (!cur) {
+                showToast('ليس دورك الآن', 'error');
                 return;
             }
-            const remaining = cur.startedAt + settings.minutes * 60000 - nowMs();
-            el.classList.remove('hidden');
-            if (remaining > 0) {
-                const t = Math.ceil(remaining / 1000);
-                el.innerHTML = `<i class="fa-solid fa-stopwatch text-lg"></i><span>${pad2(Math.floor(t / 60))}:${pad2(t % 60)}</span>`;
+            const next = [...queue]
+                .sort((a, b) => a.slot - b.slot)
+                .find(q => q.status === 'waiting' && q.slot !== cur.slot);
+
+            const updates = { [`queue/${cur.slot}/status`]: 'completed' };
+            if (next) {
+                updates[`queue/${next.slot}/status`] = 'reading';
+                updates['turn'] = next.uid;
             } else {
-                el.innerHTML = `<i class="fa-solid fa-stopwatch text-lg"></i><span>00:00</span>`;
-                if (db && isAdmin()) autoAdvance(cur);
+                updates['turn'] = null;
             }
+
+            finishing = true;
+            db.ref().update(updates).then(() => {
+                showToast(next ? `جزاك الله خيراً، انتقل الدور إلى: ${next.name} (#${next.slot})` : 'جزاك الله خيراً، لا يوجد قراء آخرون في الانتظار');
+            }).catch(err => {
+                console.error(err);
+                // احتياطي: أنهِ دورك فقط وسيبدأ التالي عند ضغط المشرف على "الدور التالي"
+                return db.ref('queue/' + cur.slot + '/status').set('completed').then(() => {
+                    showToast('انتهى دورك. سيبدأ التالي عندما يضغط المشرف "الدور التالي"', 'info');
+                }).catch(() => showToast('تعذر إنهاء الدور', 'error'));
+            }).then(() => { finishing = false; });
         }
-
-        function autoAdvance(cur) {
-            const key = cur.slot + ':' + cur.startedAt;
-            if (lastAutoKey === key) return;
-            lastAutoKey = key;
-
-            // المعاملة تضمن أن مشرفاً واحداً فقط ينفذ الانتقال حتى لو كان أكثر من مشرف فاتحاً الصفحة
-            db.ref('queue/' + cur.slot + '/status').transaction(
-                status => (status === 'reading' ? 'completed' : undefined),
-                (err, committed) => {
-                    if (err || !committed) return;
-                    const next = [...queue]
-                        .sort((a, b) => a.slot - b.slot)
-                        .find(q => q.status === 'waiting' && q.slot !== cur.slot);
-                    if (next) {
-                        queueRef.update({
-                            [`${next.slot}/status`]: 'reading',
-                            [`${next.slot}/startedAt`]: firebase.database.ServerValue.TIMESTAMP
-                        });
-                        showToast(`انتقل الدور تلقائياً إلى: ${next.name} (#${next.slot})`, 'info');
-                    } else {
-                        showToast('انتهى آخر قارئ في القائمة', 'info');
-                    }
-                }
-            );
-        }
-
-        setInterval(tick, 1000);
 
         // ---------- إدارة المشرفين ----------
         function watchAdmins() {
