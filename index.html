@@ -135,14 +135,6 @@
                         <p class="text-emerald-100/90 text-xs sm:text-sm mt-1">نظام تنظيم الأدوار وحجز التذاكر الإلكتروني</p>
                     </div>
                 </div>
-
-                <!-- Admin Mode Toggle -->
-                <div class="flex items-center gap-3">
-                    <button id="adminToggleBtn" onclick="toggleAdminMode()" class="px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 flex items-center gap-2 border border-gold-400/40 bg-white/10 hover:bg-white/20 text-gold-200 cursor-pointer">
-                        <i class="fa-solid fa-shield-halved"></i>
-                        <span id="adminToggleText">وضع المشرف</span>
-                    </button>
-                </div>
             </div>
 
             <!-- Live Stats Bar -->
@@ -209,21 +201,7 @@
                         <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-800/50">
                             <i class="fa-solid fa-user"></i>
                         </span>
-                        <input type="text" id="readerName" required placeholder="مثال: أحمد محمد علي"
-                            class="w-full pr-10 pl-4 py-3 rounded-xl border border-gray-200 bg-cream-50/50 focus:bg-white focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20 outline-none transition-all text-sm">
-                    </div>
-                </div>
-
-                <!-- Optional Reading Portion -->
-                <div>
-                    <label for="readingPortion" class="block text-sm font-bold text-emerald-950 mb-1.5">
-                        مقدار القراءة <span class="text-gray-400 font-normal text-xs">(اختياري)</span>
-                    </label>
-                    <div class="relative">
-                        <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-800/50">
-                            <i class="fa-solid fa-book-open"></i>
-                        </span>
-                        <input type="text" id="readingPortion" placeholder="مثال: سورة الكهف / ربع الحزب / صفحة 25"
+                        <input type="text" id="readerName" required placeholder="مثال: مروان أحمد محمد"
                             class="w-full pr-10 pl-4 py-3 rounded-xl border border-gray-200 bg-cream-50/50 focus:bg-white focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20 outline-none transition-all text-sm">
                     </div>
                 </div>
@@ -297,7 +275,7 @@
                                 <span>القارئ الحالي الآن</span>
                             </div>
                             <h3 id="nowReadingName" class="font-amiri text-2xl sm:text-3xl font-bold text-white">لا يوجد قارئ حالياً</h3>
-                            <p id="nowReadingPortion" class="text-emerald-100/80 text-xs sm:text-sm mt-0.5">اضغط على "التالي" لبدء أول دور</p>
+                            <p id="nowReadingSubtitle" class="text-emerald-100/80 text-xs sm:text-sm mt-0.5">اضغط على "الدور التالي" لبدء القراءة</p>
                         </div>
                     </div>
 
@@ -319,14 +297,6 @@
                             <h2 class="font-amiri text-xl font-bold text-emerald-950">لوحة الأدوار الحالية</h2>
                             <p class="text-xs text-gray-500">مرتبة حسب رقم الدور مع إظهار الأماكن الفارغة</p>
                         </div>
-                    </div>
-
-                    <!-- Admin Quick Actions -->
-                    <div id="adminToolbar" class="hidden flex items-center gap-2">
-                        <button onclick="openResetConfirm()" class="text-xs px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors cursor-pointer flex items-center gap-1.5">
-                            <i class="fa-solid fa-rotate-right"></i>
-                            <span>تصفير القائمة</span>
-                        </button>
                     </div>
                 </div>
 
@@ -371,10 +341,6 @@
                     <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
                         <span class="text-gray-500">الاسم الكريم:</span>
                         <span id="modalTicketName" class="font-bold text-emerald-950">-</span>
-                    </div>
-                    <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
-                        <span class="text-gray-500">مقدار القراءة:</span>
-                        <span id="modalTicketPortion" class="font-medium text-emerald-900">-</span>
                     </div>
                     <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
                         <span class="text-gray-500">وقت التسجيل:</span>
@@ -432,20 +398,12 @@
     <script>
         // Configuration & State
         const MAX_SLOTS = 50;
-        const STORAGE_KEY = 'quran_circle_queue_v1';
+        const STORAGE_KEY = 'quran_circle_queue_v2';
 
         let bookingMode = 'next'; // 'next' | 'custom'
         let selectedCustomSlot = null;
-        let isAdminMode = false;
 
-        // Default sample data so the user can test immediately
-        const defaultQueue = [
-            { slot: 1, name: 'عبدالرحمن أحمد محمود', portion: 'سورة يس (الصفحة الأولى)', status: 'reading', time: '08:15 م' },
-            { slot: 2, name: 'محمد سعيد حسن', portion: 'ربع الحزب الثالث من سورة البقرة', status: 'waiting', time: '08:18 م' },
-            { slot: 3, name: 'يوسف إبراهيم علي', portion: 'سورة الملك كاملة', status: 'waiting', time: '08:21 م' },
-            { slot: 5, name: 'عمر خالد مصطفى', portion: 'مراجعة سورة الكهف', status: 'waiting', time: '08:24 م' }
-        ];
-
+        // Start completely fresh with zero pre-registered readers
         let queue = loadQueue();
 
         function loadQueue() {
@@ -455,7 +413,7 @@
             } catch (e) {
                 console.error('Error reading localStorage:', e);
             }
-            return [...defaultQueue];
+            return [];
         }
 
         function saveQueue() {
@@ -584,33 +542,11 @@
             }
         }
 
-        // Toggle Admin Mode
-        function toggleAdminMode() {
-            isAdminMode = !isAdminMode;
-            const btn = document.getElementById('adminToggleBtn');
-            const text = document.getElementById('adminToggleText');
-            const toolbar = document.getElementById('adminToolbar');
-
-            if (isAdminMode) {
-                btn.className = 'px-4 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 flex items-center gap-2 gold-gradient text-emerald-950 shadow-md cursor-pointer';
-                text.textContent = 'وضع المشرف: مفعّل';
-                toolbar.classList.remove('hidden');
-                showToast('تم تفعيل وضع المشرف لإدارة الأدوار', 'info');
-            } else {
-                btn.className = 'px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 flex items-center gap-2 border border-gold-400/40 bg-white/10 hover:bg-white/20 text-gold-200 cursor-pointer';
-                text.textContent = 'وضع المشرف';
-                toolbar.classList.add('hidden');
-            }
-            renderAll();
-        }
-
         // Handle Booking Form Submission
         document.getElementById('bookingForm').addEventListener('submit', function(e) {
             e.preventDefault();
             const nameInput = document.getElementById('readerName');
-            const portionInput = document.getElementById('readingPortion');
             const name = nameInput.value.trim();
-            const portion = portionInput.value.trim() || 'تلاوة عامة';
 
             if (!name) {
                 showToast('يرجى إدخال الاسم الكريم أولاً', 'error');
@@ -633,7 +569,6 @@
             const newTicket = {
                 slot: targetSlot,
                 name,
-                portion,
                 status: 'waiting',
                 time: formatCurrentTime()
             };
@@ -644,7 +579,6 @@
 
             // Reset form
             nameInput.value = '';
-            portionInput.value = '';
             selectedCustomSlot = null;
             document.getElementById('customSlotBadge').textContent = 'اختر';
             document.getElementById('customSlotBadge').className = 'text-xs font-bold bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full';
@@ -659,7 +593,6 @@
         function openTicketModal(ticket) {
             document.getElementById('modalTicketSlot').textContent = `#${ticket.slot}`;
             document.getElementById('modalTicketName').textContent = ticket.name;
-            document.getElementById('modalTicketPortion').textContent = ticket.portion;
             document.getElementById('modalTicketTime').textContent = ticket.time;
 
             const modal = document.getElementById('ticketModal');
@@ -673,33 +606,7 @@
             modal.classList.remove('flex');
         }
 
-        // Queue Actions
-        function setStatus(slotNum, status) {
-            if (status === 'reading') {
-                // Only one active reader at a time
-                queue.forEach(item => {
-                    if (item.status === 'reading') item.status = 'completed';
-                });
-            }
-            const target = queue.find(item => item.slot === slotNum);
-            if (target) {
-                target.status = status;
-                saveQueue();
-                renderAll();
-                if (status === 'reading') showToast(`الدور الآن عند: ${target.name} (#${target.slot})`);
-                if (status === 'completed') showToast(`تقبل الله من ${target.name} (#${target.slot})`);
-            }
-        }
-
-        function removeReader(slotNum) {
-            const target = getSlotEntry(slotNum);
-            if (!target) return;
-            queue = queue.filter(item => item.slot !== slotNum);
-            saveQueue();
-            renderAll();
-            showToast(`تم إلغاء حجز الدور رقم #${slotNum}`, 'info');
-        }
-
+        // Advance queue to the next waiting reader
         function advanceToNextReader() {
             const sorted = [...queue].sort((a, b) => a.slot - b.slot);
             const current = sorted.find(item => item.status === 'reading');
@@ -717,32 +624,11 @@
             renderAll();
         }
 
-        // Reset Modal
-        function openResetConfirm() {
-            const modal = document.getElementById('resetModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function closeResetModal() {
-            const modal = document.getElementById('resetModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
-        function confirmResetQueue() {
-            queue = [];
-            saveQueue();
-            closeResetModal();
-            renderAll();
-            showToast('تم تصفير قائمة الأدوار بنجاح', 'info');
-        }
-
         // Main Render Function
         function renderAll() {
             queue.sort((a, b) => a.slot - b.slot);
 
-            // Stats
+            // Stats (total count only, starting from 0)
             const currentReader = queue.find(item => item.status === 'reading');
             document.getElementById('statTotal').textContent = queue.length;
             document.getElementById('statCurrent').textContent = currentReader ? `#${currentReader.slot}` : '-';
@@ -755,8 +641,8 @@
             // Now Reading Banner
             document.getElementById('nowReadingSlot').textContent = currentReader ? currentReader.slot : '-';
             document.getElementById('nowReadingName').textContent = currentReader ? currentReader.name : 'لا يوجد قارئ حالياً';
-            document.getElementById('nowReadingPortion').textContent = currentReader
-                ? `مقدار القراءة: ${currentReader.portion}`
+            document.getElementById('nowReadingSubtitle').textContent = currentReader
+                ? `وقت التسجيل: ${currentReader.time}`
                 : 'اضغط على "الدور التالي" لبدء القراءة';
 
             // Render slot picker if open
@@ -822,22 +708,6 @@
                     ? `<span class="text-[11px] font-bold bg-gray-200 text-gray-600 px-2.5 py-0.5 rounded-full flex items-center gap-1"><i class="fa-solid fa-check"></i> تم الانتهاء</span>`
                     : `<span class="text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full flex items-center gap-1"><i class="fa-solid fa-clock"></i> في الانتظار</span>`;
 
-                const adminControls = isAdminMode ? `
-                    <div class="flex items-center gap-1.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-gray-100 mt-2 sm:mt-0">
-                        ${!isReading ? `
-                        <button onclick="setStatus(${entry.slot}, 'reading')" title="بدء القراءة" class="w-8 h-8 rounded-lg bg-emerald-100 hover:bg-emerald-900 hover:text-white text-emerald-800 transition-colors cursor-pointer flex items-center justify-center text-xs">
-                            <i class="fa-solid fa-play"></i>
-                        </button>` : ''}
-                        ${!isCompleted ? `
-                        <button onclick="setStatus(${entry.slot}, 'completed')" title="تم الانتهاء" class="w-8 h-8 rounded-lg bg-gold-100 hover:bg-gold-500 hover:text-emerald-950 text-gold-700 transition-colors cursor-pointer flex items-center justify-center text-xs">
-                            <i class="fa-solid fa-check"></i>
-                        </button>` : ''}
-                        <button onclick="removeReader(${entry.slot})" title="إلغاء الحجز" class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-600 hover:text-white text-red-600 transition-colors cursor-pointer flex items-center justify-center text-xs">
-                            <i class="fa-solid fa-trash-can"></i>
-                        </button>
-                    </div>
-                ` : '';
-
                 const card = document.createElement('div');
                 card.className = `flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-2xl border transition-all ${cardBg}`;
                 card.innerHTML = `
@@ -851,12 +721,10 @@
                                 ${statusBadge}
                             </div>
                             <div class="flex flex-wrap items-center gap-3 text-xs text-gray-500 mt-1">
-                                <span class="flex items-center gap-1"><i class="fa-solid fa-book-open text-gold-600/80"></i> ${entry.portion}</span>
                                 <span class="flex items-center gap-1"><i class="fa-regular fa-clock"></i> ${entry.time}</span>
                             </div>
                         </div>
                     </div>
-                    ${adminControls}
                 `;
                 listEl.appendChild(card);
             }
