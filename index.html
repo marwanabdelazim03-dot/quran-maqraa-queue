@@ -12,6 +12,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Firebase (Realtime Database) -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -116,6 +120,9 @@
     <!-- Top Ornamental Line -->
     <div class="h-1.5 w-full gold-gradient"></div>
 
+    <!-- Connection status banner -->
+    <div id="connBanner" class="hidden text-center text-sm font-bold py-2 px-4"></div>
+
     <!-- Header & Branding -->
     <header class="islamic-gradient text-white shadow-xl relative overflow-hidden">
         <!-- Decorative background circles -->
@@ -174,6 +181,32 @@
     <!-- Main Content -->
     <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
 
+        <!-- Admin Panel (يظهر فقط للمشرف) -->
+        <section id="adminPanel" class="hidden lg:col-span-12 bg-white rounded-3xl shadow-lg shadow-emerald-950/5 islamic-border overflow-hidden">
+            <div class="islamic-gradient text-white px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-white/10 text-gold-400 border border-gold-400/40 flex items-center justify-center">
+                        <i class="fa-solid fa-user-shield"></i>
+                    </span>
+                    <div>
+                        <h2 class="font-amiri text-xl font-bold">لوحة تحكم المشرف</h2>
+                        <p class="text-xs text-emerald-100/80">أنت مسجّل بصفة مشرف، والتغييرات تظهر للجميع فوراً</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="advanceToNextReader()" class="px-4 py-2 rounded-xl gold-gradient text-emerald-950 font-bold text-sm hover:brightness-105 active:scale-95 transition-all cursor-pointer flex items-center gap-2">
+                        <span>الدور التالي</span>
+                        <i class="fa-solid fa-arrow-left"></i>
+                    </button>
+                    <button onclick="openResetModal()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm transition-colors cursor-pointer flex items-center gap-2">
+                        <i class="fa-solid fa-trash-can"></i>
+                        <span>تصفير القائمة</span>
+                    </button>
+                </div>
+            </div>
+            <div id="adminList" class="p-4 sm:p-5 grid gap-2 max-h-[360px] overflow-y-auto"></div>
+        </section>
+
         <!-- Right Column (in RTL): Registration / Booking Card -->
         <section class="lg:col-span-5 bg-white rounded-3xl shadow-lg shadow-emerald-950/5 islamic-border overflow-hidden">
             <div class="bg-cream-100 px-6 py-4 border-b border-gold-500/20 flex items-center justify-between">
@@ -191,7 +224,42 @@
                 </span>
             </div>
 
-            <form id="bookingForm" class="p-6 space-y-5">
+            <!-- تسجيل الدخول -->
+            <div id="authBox" class="hidden p-6 space-y-4">
+                <div class="text-center space-y-1">
+                    <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 text-emerald-900 border border-emerald-200 flex items-center justify-center text-2xl">
+                        <i class="fa-solid fa-lock"></i>
+                    </div>
+                    <h3 class="font-amiri text-lg font-bold text-emerald-950">سجّل دخولك لحجز دور</h3>
+                    <p class="text-xs text-gray-500">اختر طريقة الدخول المناسبة لك</p>
+                </div>
+                <button type="button" onclick="signInWithGoogle()" class="w-full py-3 px-6 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-800 font-bold text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer shadow-sm">
+                    <i class="fa-brands fa-google text-red-500"></i>
+                    <span>الدخول بحساب Google</span>
+                </button>
+                <button type="button" onclick="signInAsGuest()" class="w-full py-3 px-6 rounded-xl islamic-gradient text-white font-bold text-sm hover:brightness-110 transition-all flex items-center justify-center gap-2.5 cursor-pointer border border-gold-400/30">
+                    <i class="fa-solid fa-user text-gold-400"></i>
+                    <span>المتابعة كضيف</span>
+                </button>
+            </div>
+
+            <!-- شريط المستخدم -->
+            <div id="userBar" class="hidden px-6 pt-5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <img id="userAvatar" class="hidden w-9 h-9 rounded-full border border-gold-400/50" referrerpolicy="no-referrer" alt="">
+                    <span id="userAvatarIcon" class="w-9 h-9 rounded-full bg-gray-100 text-gray-500 flex items-center justify-center shrink-0"><i class="fa-solid fa-user"></i></span>
+                    <div class="min-w-0">
+                        <p id="userLabel" class="text-sm font-bold text-emerald-950 truncate"></p>
+                        <p id="userSub" class="text-[11px] text-gray-500 truncate"></p>
+                    </div>
+                </div>
+                <button type="button" onclick="signOutUser()" class="text-xs font-bold text-gray-600 hover:text-red-600 bg-gray-100 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1.5">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span>خروج</span>
+                </button>
+            </div>
+
+            <form id="bookingForm" class="hidden p-6 space-y-5">
                 <!-- Reader Name -->
                 <div>
                     <label for="readerName" class="block text-sm font-bold text-emerald-950 mb-1.5">
@@ -201,7 +269,7 @@
                         <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-emerald-800/50">
                             <i class="fa-solid fa-user"></i>
                         </span>
-                        <input type="text" id="readerName" required placeholder="مثال: مروان أحمد محمد"
+                        <input type="text" id="readerName" required maxlength="60" placeholder="مثال: مروان أحمد محمد"
                             class="w-full pr-10 pl-4 py-3 rounded-xl border border-gray-200 bg-cream-50/50 focus:bg-white focus:border-gold-500 focus:ring-2 focus:ring-gold-500/20 outline-none transition-all text-sm">
                     </div>
                 </div>
@@ -249,8 +317,8 @@
                 </div>
 
                 <!-- Submit Button -->
-                <button type="submit"
-                    class="w-full py-3.5 px-6 rounded-xl islamic-gradient text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-900/20 hover:shadow-xl hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer border border-gold-400/30">
+                <button type="submit" id="submitBtn"
+                    class="w-full py-3.5 px-6 rounded-xl islamic-gradient text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-900/20 hover:shadow-xl hover:brightness-110 active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer border border-gold-400/30 disabled:opacity-60 disabled:cursor-not-allowed">
                     <i class="fa-solid fa-ticket text-gold-400"></i>
                     <span>تأكيد الحجز وإصدار التذكرة</span>
                 </button>
@@ -275,14 +343,10 @@
                                 <span>القارئ الحالي الآن</span>
                             </div>
                             <h3 id="nowReadingName" class="font-amiri text-2xl sm:text-3xl font-bold text-white">لا يوجد قارئ حالياً</h3>
-                            <p id="nowReadingSubtitle" class="text-emerald-100/80 text-xs sm:text-sm mt-0.5">اضغط على "الدور التالي" لبدء القراءة</p>
+                            <p id="nowReadingSubtitle" class="text-emerald-100/80 text-xs sm:text-sm mt-0.5">بانتظار بدء القراءة</p>
                         </div>
                     </div>
 
-                    <button onclick="advanceToNextReader()" class="px-5 py-3 rounded-xl gold-gradient text-emerald-950 font-bold text-sm hover:brightness-105 active:scale-95 transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer shrink-0">
-                        <span>الدور التالي</span>
-                        <i class="fa-solid fa-arrow-left"></i>
-                    </button>
                 </div>
             </div>
 
@@ -321,7 +385,7 @@
 
     <!-- Digital Ticket Modal -->
     <div id="ticketModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-emerald-950/60 backdrop-blur-sm">
-        <div class="w-full max-w-sm animate-[fadeIn_0.2s_ease-out]">
+        <div class="w-full max-w-sm">
             <div id="printableTicket" class="bg-white rounded-3xl overflow-hidden shadow-2xl border-2 border-gold-400">
                 <!-- Ticket Header -->
                 <div class="islamic-gradient p-5 text-center text-white relative">
@@ -373,14 +437,14 @@
         </div>
     </div>
 
-    <!-- Reset Confirmation Modal (No native confirm()) -->
+    <!-- Reset Confirmation Modal -->
     <div id="resetModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-emerald-950/60 backdrop-blur-sm">
         <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-gold-400/40 text-center space-y-4">
             <div class="w-14 h-14 mx-auto rounded-full bg-red-50 text-red-600 flex items-center justify-center text-2xl">
                 <i class="fa-solid fa-triangle-exclamation"></i>
             </div>
             <h3 class="font-amiri text-2xl font-bold text-gray-900">تصفير قائمة الأدوار</h3>
-            <p class="text-sm text-gray-600">هل أنت متأكد من حذف جميع الأسماء المسجلة وبدء مقرأة جديدة من الصفر؟</p>
+            <p class="text-sm text-gray-600">هل أنت متأكد من حذف جميع الأسماء المسجلة وبدء مقرأة جديدة من الصفر؟ سيتم الحذف عند جميع المستخدمين.</p>
             <div class="flex gap-3 pt-2">
                 <button onclick="confirmResetQueue()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm cursor-pointer transition-colors">
                     نعم، تصفير
@@ -396,31 +460,93 @@
     <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <script>
-        // Configuration & State
+        // =====================================================
+        //  إعدادات Firebase  ←  الصق بيانات مشروعك هنا (انظر الشرح)
+        // =====================================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCijpoelhtlb0ZOLYkdQJBMT-Aro56YQ18",
+            authDomain: "quran-maqraa.firebaseapp.com",
+            databaseURL: "https://quran-maqraa-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "quran-maqraa",
+            storageBucket: "quran-maqraa.firebasestorage.app",
+            messagingSenderId: "902116962862",
+            appId: "1:902116962862:web:d8cc23c005c734396765bf"
+        };
+        // =====================================================
+
         const MAX_SLOTS = 50;
-        const STORAGE_KEY = 'quran_circle_queue_v2';
+        // المشرف الوحيد (يجب أن يطابق الإيميل المكتوب في قواعد Firebase)
+        const ADMIN_EMAIL = 'marwanahmed2006.0@gmail.com';
+        let auth = null;
+        let currentUser = null;
+
+        function isAdmin() {
+            return !!(currentUser && !currentUser.isAnonymous && currentUser.emailVerified &&
+                (currentUser.email || '').toLowerCase() === ADMIN_EMAIL);
+        }
 
         let bookingMode = 'next'; // 'next' | 'custom'
         let selectedCustomSlot = null;
+        let queue = [];
+        let db = null;
+        let queueRef = null;
+        let isSubmitting = false;
 
-        // Start completely fresh with zero pre-registered readers
-        let queue = loadQueue();
-
-        function loadQueue() {
-            try {
-                const saved = localStorage.getItem(STORAGE_KEY);
-                if (saved) return JSON.parse(saved);
-            } catch (e) {
-                console.error('Error reading localStorage:', e);
-            }
-            return [];
+        // منع حقن HTML من الأسماء المدخلة (لأن القائمة صارت مشتركة بين الجميع)
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
         }
 
-        function saveQueue() {
+        function showBanner(message, kind) {
+            const el = document.getElementById('connBanner');
+            el.textContent = message;
+            el.className = 'text-center text-sm font-bold py-2 px-4 ' +
+                (kind === 'error' ? 'bg-red-600 text-white' : 'bg-amber-100 text-amber-800');
+        }
+        function hideBanner() {
+            document.getElementById('connBanner').className = 'hidden';
+        }
+
+        function initFirebase() {
+            if (!firebaseConfig.databaseURL || firebaseConfig.databaseURL.startsWith('PASTE')) {
+                showBanner('لم يتم ربط قاعدة البيانات بعد: ضع إعدادات Firebase داخل الملف ليظهر الحجز لجميع المستخدمين.', 'error');
+                return false;
+            }
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(queue));
+                firebase.initializeApp(firebaseConfig);
+                db = firebase.database();
+                auth = firebase.auth();
+                queueRef = db.ref('queue');
+
+                auth.onAuthStateChanged(user => {
+                    currentUser = user;
+                    renderAuth();
+                    renderAll();
+                });
+
+                // مزامنة لحظية: أي تغيير عند أي شخص يظهر عند الجميع
+                queueRef.on('value', snap => {
+                    const list = [];
+                    snap.forEach(child => { list.push(child.val()); });
+                    queue = list;
+                    renderAll();
+                }, err => {
+                    console.error(err);
+                    showBanner('تعذر قراءة البيانات. تأكد من قواعد Firebase (Rules).', 'error');
+                });
+
+                // حالة الاتصال
+                db.ref('.info/connected').on('value', snap => {
+                    if (snap.val() === true) hideBanner();
+                    else showBanner('جارٍ الاتصال بالخادم... تأكد من الإنترنت.', 'warn');
+                });
+                return true;
             } catch (e) {
-                console.error('Error saving localStorage:', e);
+                console.error(e);
+                showBanner('خطأ في إعدادات Firebase. راجع البيانات التي لصقتها.', 'error');
+                return false;
             }
         }
 
@@ -430,7 +556,6 @@
             const activeSlots = queue.map(item => item.slot);
             const maxUsed = Math.max(...activeSlots);
             if (maxUsed < MAX_SLOTS) return maxUsed + 1;
-            // Fallback: find first empty gap
             for (let i = 1; i <= MAX_SLOTS; i++) {
                 if (!activeSlots.includes(i)) return i;
             }
@@ -458,7 +583,7 @@
             const icon = type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check text-gold-400';
 
             toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-sm font-medium transition-all duration-300 translate-y-2 opacity-0 ${colors}`;
-            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${message}</span>`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(message)}</span>`;
 
             container.appendChild(toast);
             requestAnimationFrame(() => {
@@ -510,6 +635,13 @@
             const customBadge = document.getElementById('customSlotBadge');
             grid.innerHTML = '';
 
+            // لو الدور المختار اتحجز من شخص آخر في الأثناء
+            if (selectedCustomSlot && getSlotEntry(selectedCustomSlot)) {
+                selectedCustomSlot = null;
+                customBadge.textContent = 'اختر';
+                customBadge.className = 'text-xs font-bold bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full';
+            }
+
             for (let i = 1; i <= MAX_SLOTS; i++) {
                 const entry = getSlotEntry(i);
                 const btn = document.createElement('button');
@@ -542,9 +674,30 @@
             }
         }
 
+        // Try to claim a slot atomically (so two people can't take the same number)
+        function claimSlot(ticket) {
+            return new Promise((resolve, reject) => {
+                db.ref('queue/' + ticket.slot).transaction(
+                    current => (current === null ? ticket : undefined),
+                    (err, committed) => err ? reject(err) : resolve(committed)
+                );
+            });
+        }
+
         // Handle Booking Form Submission
-        document.getElementById('bookingForm').addEventListener('submit', function(e) {
+        document.getElementById('bookingForm').addEventListener('submit', async function(e) {
             e.preventDefault();
+            if (isSubmitting) return;
+
+            if (!db) {
+                showToast('قاعدة البيانات غير مربوطة بعد', 'error');
+                return;
+            }
+            if (!currentUser) {
+                showToast('سجّل دخولك أولاً', 'error');
+                return;
+            }
+
             const nameInput = document.getElementById('readerName');
             const name = nameInput.value.trim();
 
@@ -553,16 +706,10 @@
                 return;
             }
 
-            let targetSlot = bookingMode === 'next' ? getNextAutoSlot() : selectedCustomSlot;
+            const targetSlot = bookingMode === 'next' ? getNextAutoSlot() : selectedCustomSlot;
 
             if (!targetSlot) {
                 showToast(bookingMode === 'custom' ? 'يرجى اختيار رقم دور فارغ من الشبكة' : 'عذراً، جميع الأدوار مكتملة حالياً', 'error');
-                return;
-            }
-
-            if (getSlotEntry(targetSlot)) {
-                showToast(`عذراً، الدور رقم #${targetSlot} تم حجزه للتو`, 'error');
-                renderSlotGrid();
                 return;
             }
 
@@ -570,23 +717,38 @@
                 slot: targetSlot,
                 name,
                 status: 'waiting',
-                time: formatCurrentTime()
+                time: formatCurrentTime(),
+                uid: currentUser.uid,
+                by: currentUser.isAnonymous ? 'guest' : 'google'
             };
 
-            queue.push(newTicket);
-            queue.sort((a, b) => a.slot - b.slot);
-            saveQueue();
+            const submitBtn = document.getElementById('submitBtn');
+            isSubmitting = true;
+            submitBtn.disabled = true;
 
-            // Reset form
-            nameInput.value = '';
-            selectedCustomSlot = null;
-            document.getElementById('customSlotBadge').textContent = 'اختر';
-            document.getElementById('customSlotBadge').className = 'text-xs font-bold bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full';
-            document.getElementById('slotInfoText').classList.add('hidden');
+            try {
+                const ok = await claimSlot(newTicket);
+                if (!ok) {
+                    showToast(`عذراً، الدور رقم #${targetSlot} تم حجزه للتو، اختر دوراً آخر`, 'error');
+                    return;
+                }
 
-            renderAll();
-            openTicketModal(newTicket);
-            showToast(`تم حجز الدور رقم #${targetSlot} بنجاح!`);
+                // Reset form
+                nameInput.value = '';
+                selectedCustomSlot = null;
+                document.getElementById('customSlotBadge').textContent = 'اختر';
+                document.getElementById('customSlotBadge').className = 'text-xs font-bold bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full';
+                document.getElementById('slotInfoText').classList.add('hidden');
+
+                openTicketModal(newTicket);
+                showToast(`تم حجز الدور رقم #${targetSlot} بنجاح!`);
+            } catch (err) {
+                console.error(err);
+                showToast('تعذر الحجز. تأكد من الإنترنت وقواعد Firebase', 'error');
+            } finally {
+                isSubmitting = false;
+                submitBtn.disabled = false;
+            }
         });
 
         // Ticket Modal Controls
@@ -606,29 +768,59 @@
             modal.classList.remove('flex');
         }
 
-        // Advance queue to the next waiting reader
+        // Advance queue to the next waiting reader (admin only)
         function advanceToNextReader() {
+            if (!db || !isAdmin()) return;
             const sorted = [...queue].sort((a, b) => a.slot - b.slot);
             const current = sorted.find(item => item.status === 'reading');
-            if (current) {
-                current.status = 'completed';
-            }
             const nextWaiting = sorted.find(item => item.status === 'waiting');
-            if (nextWaiting) {
-                nextWaiting.status = 'reading';
-                showToast(`يتفضل الآن: ${nextWaiting.name} (الدور #${nextWaiting.slot})`);
-            } else {
-                showToast('لا يوجد قراء آخرون في قائمة الانتظار', 'info');
+
+            const updates = {};
+            if (current) updates[`${current.slot}/status`] = 'completed';
+            if (nextWaiting) updates[`${nextWaiting.slot}/status`] = 'reading';
+
+            if (!nextWaiting && !current) {
+                showToast('لا يوجد قراء في قائمة الانتظار', 'info');
+                return;
             }
-            saveQueue();
-            renderAll();
+
+            queueRef.update(updates).then(() => {
+                if (nextWaiting) showToast(`يتفضل الآن: ${nextWaiting.name} (الدور #${nextWaiting.slot})`);
+                else showToast('لا يوجد قراء آخرون في قائمة الانتظار', 'info');
+            }).catch(err => {
+                console.error(err);
+                showToast('تعذر تحديث الدور', 'error');
+            });
+        }
+
+        // Reset modal controls (admin only)
+        function openResetModal() {
+            const m = document.getElementById('resetModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+        function closeResetModal() {
+            const m = document.getElementById('resetModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+        function confirmResetQueue() {
+            if (!db || !isAdmin()) return;
+            queueRef.remove().then(() => {
+                closeResetModal();
+                showToast('تم تصفير القائمة', 'info');
+            }).catch(err => {
+                console.error(err);
+                showToast('تعذر تصفير القائمة', 'error');
+            });
         }
 
         // Main Render Function
         function renderAll() {
             queue.sort((a, b) => a.slot - b.slot);
+            renderAdmin();
 
-            // Stats (total count only, starting from 0)
+            // Stats
             const currentReader = queue.find(item => item.status === 'reading');
             document.getElementById('statTotal').textContent = queue.length;
             document.getElementById('statCurrent').textContent = currentReader ? `#${currentReader.slot}` : '-';
@@ -643,7 +835,7 @@
             document.getElementById('nowReadingName').textContent = currentReader ? currentReader.name : 'لا يوجد قارئ حالياً';
             document.getElementById('nowReadingSubtitle').textContent = currentReader
                 ? `وقت التسجيل: ${currentReader.time}`
-                : 'اضغط على "الدور التالي" لبدء القراءة';
+                : 'بانتظار بدء القراءة';
 
             // Render slot picker if open
             if (bookingMode === 'custom') {
@@ -708,6 +900,14 @@
                     ? `<span class="text-[11px] font-bold bg-gray-200 text-gray-600 px-2.5 py-0.5 rounded-full flex items-center gap-1"><i class="fa-solid fa-check"></i> تم الانتهاء</span>`
                     : `<span class="text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full flex items-center gap-1"><i class="fa-solid fa-clock"></i> في الانتظار</span>`;
 
+                const isMine = !!(currentUser && entry.uid === currentUser.uid);
+                const mineBadge = isMine
+                    ? `<span class="text-[11px] font-bold bg-gold-500/20 text-gold-700 border border-gold-400/40 px-2.5 py-0.5 rounded-full">حجزك</span>`
+                    : '';
+                const cancelBtn = (isMine && entry.status === 'waiting')
+                    ? `<button onclick="cancelMyBooking(${entry.slot})" class="text-[11px] font-bold text-red-600 hover:text-red-700 cursor-pointer flex items-center gap-1"><i class="fa-solid fa-xmark"></i> إلغاء الحجز</button>`
+                    : '';
+
                 const card = document.createElement('div');
                 card.className = `flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-2xl border transition-all ${cardBg}`;
                 card.innerHTML = `
@@ -717,11 +917,12 @@
                         </div>
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <h4 class="font-bold text-emerald-950 text-sm sm:text-base ${isCompleted ? 'line-through text-gray-500' : ''}">${entry.name}</h4>
-                                ${statusBadge}
+                                <h4 class="font-bold text-emerald-950 text-sm sm:text-base ${isCompleted ? 'line-through text-gray-500' : ''}">${escapeHtml(entry.name)}</h4>
+                                ${statusBadge}${mineBadge}
                             </div>
                             <div class="flex flex-wrap items-center gap-3 text-xs text-gray-500 mt-1">
-                                <span class="flex items-center gap-1"><i class="fa-regular fa-clock"></i> ${entry.time}</span>
+                                <span class="flex items-center gap-1"><i class="fa-regular fa-clock"></i> ${escapeHtml(entry.time)}</span>
+                                ${cancelBtn}
                             </div>
                         </div>
                     </div>
@@ -730,8 +931,169 @@
             }
         }
 
-        // Initial Render
+        // ---------- تسجيل الدخول ----------
+        function authErrorMessage(err) {
+            switch (err && err.code) {
+                case 'auth/unauthorized-domain':
+                    return 'الدومين غير مضاف في Firebase ← Authentication ← Settings ← Authorized domains';
+                case 'auth/operation-not-allowed':
+                    return 'طريقة الدخول غير مفعّلة في Firebase ← Authentication ← Sign-in method';
+                case 'auth/popup-closed-by-user':
+                case 'auth/cancelled-popup-request':
+                    return null;
+                default:
+                    return 'تعذر تسجيل الدخول، حاول مرة أخرى';
+            }
+        }
+
+        function signInWithGoogle() {
+            if (!auth) return showToast('Firebase غير مربوط بعد', 'error');
+            const provider = new firebase.auth.GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+            auth.signInWithPopup(provider).catch(err => {
+                if (err.code === 'auth/popup-blocked') {
+                    auth.signInWithRedirect(provider);
+                    return;
+                }
+                console.error(err);
+                const msg = authErrorMessage(err);
+                if (msg) showToast(msg, 'error');
+            });
+        }
+
+        function signInAsGuest() {
+            if (!auth) return showToast('Firebase غير مربوط بعد', 'error');
+            auth.signInAnonymously().catch(err => {
+                console.error(err);
+                const msg = authErrorMessage(err);
+                if (msg) showToast(msg, 'error');
+            });
+        }
+
+        function signOutUser() {
+            if (auth) auth.signOut();
+        }
+
+        function renderAuth() {
+            const authBox = document.getElementById('authBox');
+            const userBar = document.getElementById('userBar');
+            const form = document.getElementById('bookingForm');
+
+            if (!currentUser) {
+                authBox.classList.remove('hidden');
+                userBar.classList.add('hidden');
+                form.classList.add('hidden');
+                return;
+            }
+
+            authBox.classList.add('hidden');
+            userBar.classList.remove('hidden');
+            form.classList.remove('hidden');
+
+            const guest = currentUser.isAnonymous;
+            document.getElementById('userLabel').textContent = guest ? 'ضيف' : (currentUser.displayName || currentUser.email);
+            document.getElementById('userSub').textContent = guest ? 'دخول مؤقت بدون حساب' : (currentUser.email || '');
+
+            const avatar = document.getElementById('userAvatar');
+            const avatarIcon = document.getElementById('userAvatarIcon');
+            if (!guest && currentUser.photoURL) {
+                avatar.src = currentUser.photoURL;
+                avatar.classList.remove('hidden');
+                avatarIcon.classList.add('hidden');
+            } else {
+                avatar.classList.add('hidden');
+                avatarIcon.classList.remove('hidden');
+            }
+
+            // املأ الاسم تلقائياً لمستخدم Google
+            const nameInput = document.getElementById('readerName');
+            if (!guest && !nameInput.value && currentUser.displayName) {
+                nameInput.value = currentUser.displayName;
+            }
+        }
+
+        // ---------- لوحة المشرف ----------
+        function renderAdmin() {
+            const panel = document.getElementById('adminPanel');
+            if (!isAdmin()) {
+                panel.classList.add('hidden');
+                return;
+            }
+            panel.classList.remove('hidden');
+
+            const list = document.getElementById('adminList');
+            if (queue.length === 0) {
+                list.innerHTML = '<p class="text-center text-sm text-gray-500 py-4">لا توجد حجوزات بعد</p>';
+                return;
+            }
+
+            const labels = { waiting: 'في الانتظار', reading: 'يقرأ الآن', completed: 'تم الانتهاء' };
+            const colors = {
+                waiting: 'bg-amber-50 text-amber-700 border-amber-200',
+                reading: 'bg-emerald-900 text-gold-300 border-emerald-900',
+                completed: 'bg-gray-200 text-gray-600 border-gray-200'
+            };
+
+            list.innerHTML = [...queue].sort((a, b) => a.slot - b.slot).map(e => `
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl border border-gray-100 bg-cream-50/60">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-10 h-10 rounded-xl bg-white border border-gold-400/40 text-emerald-900 font-amiri font-bold text-lg flex items-center justify-center shrink-0">${e.slot}</span>
+                        <div class="min-w-0">
+                            <p class="font-bold text-sm text-emerald-950 truncate">${escapeHtml(e.name)}</p>
+                            <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                                <span class="text-[11px] font-bold border px-2 py-0.5 rounded-full ${colors[e.status] || colors.waiting}">${labels[e.status] || e.status}</span>
+                                <span class="text-[11px] text-gray-500">${e.by === 'guest' ? 'ضيف' : 'Google'} • ${escapeHtml(e.time)}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button onclick="adminSetStatus(${e.slot}, 'reading')" class="px-3 py-1.5 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">يقرأ الآن</button>
+                        <button onclick="adminSetStatus(${e.slot}, 'completed')" class="px-3 py-1.5 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-bold cursor-pointer">تم</button>
+                        <button onclick="adminSetStatus(${e.slot}, 'waiting')" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold cursor-pointer">انتظار</button>
+                        <button onclick="adminDelete(${e.slot})" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer">حذف</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function adminSetStatus(slot, status) {
+            if (!db || !isAdmin()) return;
+            const updates = {};
+            if (status === 'reading') {
+                const current = queue.find(q => q.status === 'reading' && q.slot !== slot);
+                if (current) updates[`${current.slot}/status`] = 'completed';
+            }
+            updates[`${slot}/status`] = status;
+            queueRef.update(updates).catch(err => {
+                console.error(err);
+                showToast('تعذر تحديث الحالة', 'error');
+            });
+        }
+
+        function adminDelete(slot) {
+            if (!db || !isAdmin()) return;
+            queueRef.child(String(slot)).remove().then(() => {
+                showToast(`تم حذف الدور #${slot}`, 'info');
+            }).catch(err => {
+                console.error(err);
+                showToast('تعذر الحذف', 'error');
+            });
+        }
+
+        // إلغاء حجزك أنت (طالما لم يبدأ دورك)
+        function cancelMyBooking(slot) {
+            if (!db || !currentUser) return;
+            queueRef.child(String(slot)).remove().then(() => {
+                showToast(`تم إلغاء الدور #${slot}`, 'info');
+            }).catch(err => {
+                console.error(err);
+                showToast('تعذر إلغاء الحجز', 'error');
+            });
+        }
+
+        // Init
         renderAll();
+        initFirebase();
     </script>
 </body>
 </html>
