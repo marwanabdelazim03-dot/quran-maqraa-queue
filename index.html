@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مقرأة القرآن الكريم | نظام تنظيم الأدوار وحجز التذاكر</title>
+    <title>مقرأة الراسخون لتصحيح التلاوة | نظام تنظيم الأدوار وحجز التذاكر</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Amiri & Tajawal -->
@@ -138,7 +138,7 @@
                     </div>
                     <div>
                         <p class="font-amiri text-gold-300 text-sm sm:text-base tracking-wide mb-0.5">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</p>
-                        <h1 class="font-amiri text-3xl sm:text-4xl font-bold text-white leading-tight">مقرأة القرآن الكريم</h1>
+                        <h1 class="font-amiri text-2xl sm:text-4xl font-bold text-white leading-tight">مقرأة الراسخون لتصحيح التلاوة</h1>
                         <p class="text-emerald-100/90 text-xs sm:text-sm mt-1">نظام تنظيم الأدوار وحجز التذاكر الإلكتروني</p>
                     </div>
                 </div>
@@ -204,6 +204,29 @@
                     </button>
                 </div>
             </div>
+            <!-- الانتقال التلقائي -->
+            <div class="px-4 sm:px-5 pt-4 sm:pt-5">
+                <div class="rounded-2xl border border-gold-400/40 bg-cream-50 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 text-sm font-bold text-emerald-950">
+                        <i class="fa-solid fa-stopwatch text-gold-600"></i>
+                        <span>الانتقال التلقائي بين القراء</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-4">
+                        <label class="flex items-center gap-2 text-sm cursor-pointer">
+                            <input id="autoToggle" type="checkbox" class="w-4 h-4 accent-emerald-900 cursor-pointer" onchange="saveAutoSettings()">
+                            <span>تفعيل</span>
+                        </label>
+                        <label class="flex items-center gap-2 text-sm">
+                            <span>مدة كل قارئ</span>
+                            <input id="autoMinutes" type="number" min="1" max="120" value="10" onchange="saveAutoSettings()"
+                                class="w-20 px-2 py-1.5 rounded-lg border border-gray-200 bg-white focus:border-gold-500 outline-none text-sm text-center">
+                            <span>دقيقة</span>
+                        </label>
+                    </div>
+                    <p class="w-full text-[11px] text-gray-500">يتم التبديل من متصفح المشرف، لذلك اترك صفحة المشرف مفتوحة أثناء المقرأة. زر "الدور التالي" يظل متاحاً للتخطي اليدوي.</p>
+                </div>
+            </div>
+
             <!-- إدارة المشرفين (للمشرف الرئيسي فقط) -->
             <div id="adminManage" class="hidden px-4 sm:px-5 pt-4 sm:pt-5">
                 <div class="rounded-2xl border border-gold-400/40 bg-cream-50 p-4 space-y-3">
@@ -272,10 +295,16 @@
                         <p id="userSub" class="text-[11px] text-gray-500 truncate"></p>
                     </div>
                 </div>
-                <button type="button" onclick="signOutUser()" class="text-xs font-bold text-gray-600 hover:text-red-600 bg-gray-100 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1.5">
-                    <i class="fa-solid fa-right-from-bracket"></i>
-                    <span>خروج</span>
-                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="notifBtn" onclick="enableNotifications()" class="hidden text-xs font-bold text-emerald-900 bg-gold-500/20 hover:bg-gold-500/30 border border-gold-400/50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer items-center gap-1.5">
+                        <i class="fa-solid fa-bell"></i>
+                        <span>تفعيل التنبيهات</span>
+                    </button>
+                    <button type="button" onclick="signOutUser()" class="text-xs font-bold text-gray-600 hover:text-red-600 bg-gray-100 hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>خروج</span>
+                    </button>
+                </div>
             </div>
 
             <form id="bookingForm" class="hidden p-6 space-y-5">
@@ -363,6 +392,7 @@
                             </div>
                             <h3 id="nowReadingName" class="font-amiri text-2xl sm:text-3xl font-bold text-white">لا يوجد قارئ حالياً</h3>
                             <p id="nowReadingSubtitle" class="text-emerald-100/80 text-xs sm:text-sm mt-0.5">بانتظار بدء القراءة</p>
+                            <p id="nowReadingTimer" dir="ltr" class="hidden mt-2 inline-flex items-center gap-2 text-gold-300 font-amiri text-2xl font-bold"></p>
                         </div>
                     </div>
 
@@ -409,7 +439,7 @@
                 <!-- Ticket Header -->
                 <div class="islamic-gradient p-5 text-center text-white relative">
                     <i class="fa-solid fa-book-quran text-gold-400 text-2xl mb-1.5"></i>
-                    <h3 class="font-amiri text-2xl font-bold">مقرأة القرآن الكريم</h3>
+                    <h3 class="font-amiri text-2xl font-bold">مقرأة الراسخون لتصحيح التلاوة</h3>
                     <p class="text-xs text-gold-200 tracking-wide">تذكرة حجز دور رسمية</p>
                 </div>
 
@@ -515,6 +545,11 @@
         let db = null;
         let queueRef = null;
         let isSubmitting = false;
+        let settings = { auto: false, minutes: 10 };
+        let serverOffset = 0;
+        let lastAutoKey = null;
+        let prevReadingKey = null;
+        let prevNextKey = null;
 
         // منع حقن HTML من الأسماء المدخلة (لأن القائمة صارت مشتركة بين الجميع)
         function escapeHtml(str) {
@@ -544,6 +579,14 @@
                 auth = firebase.auth();
                 queueRef = db.ref('queue');
 
+                db.ref('.info/serverTimeOffset').on('value', snap => { serverOffset = snap.val() || 0; });
+                db.ref('settings').on('value', snap => {
+                    const v = snap.val() || {};
+                    settings = { auto: !!v.auto, minutes: Number(v.minutes) > 0 ? Number(v.minutes) : 10 };
+                    renderSettings();
+                    tick();
+                });
+
                 auth.onAuthStateChanged(user => {
                     currentUser = user;
                     watchAdmins();
@@ -556,6 +599,23 @@
                     const list = [];
                     snap.forEach(child => { list.push(child.val()); });
                     queue = list;
+
+                    const cr = list.find(q => q.status === 'reading');
+                    const key = cr ? cr.slot + ':' + (cr.startedAt || '') : null;
+                    if (key && key !== prevReadingKey && currentUser && cr.uid === currentUser.uid) {
+                        showToast('جاء دورك الآن، تفضّل بالقراءة', 'success');
+                        notifyUser('جاء دورك الآن في مقرأة الراسخون', 'تفضّل بالقراءة');
+                    }
+                    prevReadingKey = key;
+
+                    // تنبيه "أنت التالي" لصاحب الدور القادم مباشرةً
+                    const nextW = [...list].sort((a, b) => a.slot - b.slot).find(q => q.status === 'waiting');
+                    const nextKey = (cr && nextW) ? nextW.slot + ':' + nextW.uid : null;
+                    if (nextKey && nextKey !== prevNextKey && currentUser && nextW.uid === currentUser.uid) {
+                        notifyUser('دورك هو التالي', 'استعد للقراءة بعد القارئ الحالي');
+                    }
+                    prevNextKey = nextKey;
+
                     renderAll();
                 }, err => {
                     console.error(err);
@@ -802,7 +862,10 @@
 
             const updates = {};
             if (current) updates[`${current.slot}/status`] = 'completed';
-            if (nextWaiting) updates[`${nextWaiting.slot}/status`] = 'reading';
+            if (nextWaiting) {
+                updates[`${nextWaiting.slot}/status`] = 'reading';
+                updates[`${nextWaiting.slot}/startedAt`] = firebase.database.ServerValue.TIMESTAMP;
+            }
 
             if (!nextWaiting && !current) {
                 showToast('لا يوجد قراء في قائمة الانتظار', 'info');
@@ -861,6 +924,7 @@
             document.getElementById('nowReadingSubtitle').textContent = currentReader
                 ? `وقت التسجيل: ${currentReader.time}`
                 : 'بانتظار بدء القراءة';
+            tick();
 
             // Render slot picker if open
             if (bookingMode === 'custom') {
@@ -1013,6 +1077,7 @@
 
             authBox.classList.add('hidden');
             userBar.classList.remove('hidden');
+            updateNotifBtn();
             form.classList.remove('hidden');
 
             const guest = currentUser.isAnonymous;
@@ -1046,6 +1111,7 @@
             }
             panel.classList.remove('hidden');
 
+            renderSettings();
             const manage = document.getElementById('adminManage');
             if (isOwner()) {
                 manage.classList.remove('hidden');
@@ -1097,6 +1163,7 @@
                 if (current) updates[`${current.slot}/status`] = 'completed';
             }
             updates[`${slot}/status`] = status;
+            if (status === 'reading') updates[`${slot}/startedAt`] = firebase.database.ServerValue.TIMESTAMP;
             queueRef.update(updates).catch(err => {
                 console.error(err);
                 showToast('تعذر تحديث الحالة', 'error');
@@ -1123,6 +1190,156 @@
                 showToast('تعذر إلغاء الحجز', 'error');
             });
         }
+
+        // ---------- التنبيهات ----------
+        const baseTitle = document.title;
+        let flashTimer = null;
+
+        function notifSupported() { return 'Notification' in window; }
+
+        function updateNotifBtn() {
+            const b = document.getElementById('notifBtn');
+            if (!b) return;
+            if (notifSupported() && Notification.permission === 'default') {
+                b.classList.remove('hidden');
+                b.classList.add('flex');
+            } else {
+                b.classList.add('hidden');
+                b.classList.remove('flex');
+            }
+        }
+
+        function enableNotifications() {
+            if (!notifSupported()) {
+                showToast('متصفحك لا يدعم التنبيهات', 'error');
+                return;
+            }
+            Notification.requestPermission().then(p => {
+                updateNotifBtn();
+                showToast(p === 'granted' ? 'تم تفعيل التنبيهات' : 'لم يتم السماح بالتنبيهات من المتصفح', p === 'granted' ? 'success' : 'error');
+            });
+        }
+
+        function beep() {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                const ctx = new Ctx();
+                [880, 1100].forEach((freq, i) => {
+                    const o = ctx.createOscillator();
+                    const g = ctx.createGain();
+                    o.frequency.value = freq;
+                    g.gain.value = 0.15;
+                    o.connect(g); g.connect(ctx.destination);
+                    o.start(ctx.currentTime + i * 0.25);
+                    o.stop(ctx.currentTime + i * 0.25 + 0.2);
+                });
+            } catch (e) {}
+        }
+
+        function flashTitle(msg) {
+            if (flashTimer) return;
+            let on = false;
+            flashTimer = setInterval(() => {
+                document.title = on ? baseTitle : '🔔 ' + msg;
+                on = !on;
+            }, 1000);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && flashTimer) {
+                clearInterval(flashTimer);
+                flashTimer = null;
+                document.title = baseTitle;
+            }
+        });
+
+        function notifyUser(title, body) {
+            beep();
+            try { if (navigator.vibrate) navigator.vibrate([300, 150, 300]); } catch (e) {}
+            if (document.hidden) {
+                flashTitle(title);
+                if (notifSupported() && Notification.permission === 'granted') {
+                    try { new Notification(title, { body, tag: 'maqraa-turn', requireInteraction: true }); } catch (e) {}
+                }
+            }
+        }
+
+        // ---------- الانتقال التلقائي ----------
+        function pad2(n) { return String(n).padStart(2, '0'); }
+
+        function nowMs() { return Date.now() + serverOffset; }
+
+        function renderSettings() {
+            const t = document.getElementById('autoToggle');
+            const m = document.getElementById('autoMinutes');
+            if (!t || !m) return;
+            t.checked = settings.auto;
+            if (document.activeElement !== m) m.value = settings.minutes;
+        }
+
+        function saveAutoSettings() {
+            if (!db || !isAdmin()) return;
+            let m = parseInt(document.getElementById('autoMinutes').value, 10);
+            if (!(m >= 1 && m <= 120)) m = settings.minutes;
+            db.ref('settings').set({
+                auto: document.getElementById('autoToggle').checked,
+                minutes: m
+            }).then(() => {
+                showToast(document.getElementById('autoToggle').checked ? `الانتقال التلقائي مفعّل (${m} دقيقة)` : 'تم إيقاف الانتقال التلقائي', 'info');
+            }).catch(err => {
+                console.error(err);
+                showToast('تعذر حفظ الإعدادات. تأكد من نشر القواعد الجديدة', 'error');
+            });
+        }
+
+        // العد التنازلي يظهر للجميع، والتبديل ينفذه المشرف فقط
+        function tick() {
+            const el = document.getElementById('nowReadingTimer');
+            if (!el) return;
+            const cur = queue.find(q => q.status === 'reading');
+            if (!settings.auto || !cur || !cur.startedAt) {
+                el.classList.add('hidden');
+                return;
+            }
+            const remaining = cur.startedAt + settings.minutes * 60000 - nowMs();
+            el.classList.remove('hidden');
+            if (remaining > 0) {
+                const t = Math.ceil(remaining / 1000);
+                el.innerHTML = `<i class="fa-solid fa-stopwatch text-lg"></i><span>${pad2(Math.floor(t / 60))}:${pad2(t % 60)}</span>`;
+            } else {
+                el.innerHTML = `<i class="fa-solid fa-stopwatch text-lg"></i><span>00:00</span>`;
+                if (db && isAdmin()) autoAdvance(cur);
+            }
+        }
+
+        function autoAdvance(cur) {
+            const key = cur.slot + ':' + cur.startedAt;
+            if (lastAutoKey === key) return;
+            lastAutoKey = key;
+
+            // المعاملة تضمن أن مشرفاً واحداً فقط ينفذ الانتقال حتى لو كان أكثر من مشرف فاتحاً الصفحة
+            db.ref('queue/' + cur.slot + '/status').transaction(
+                status => (status === 'reading' ? 'completed' : undefined),
+                (err, committed) => {
+                    if (err || !committed) return;
+                    const next = [...queue]
+                        .sort((a, b) => a.slot - b.slot)
+                        .find(q => q.status === 'waiting' && q.slot !== cur.slot);
+                    if (next) {
+                        queueRef.update({
+                            [`${next.slot}/status`]: 'reading',
+                            [`${next.slot}/startedAt`]: firebase.database.ServerValue.TIMESTAMP
+                        });
+                        showToast(`انتقل الدور تلقائياً إلى: ${next.name} (#${next.slot})`, 'info');
+                    } else {
+                        showToast('انتهى آخر قارئ في القائمة', 'info');
+                    }
+                }
+            );
+        }
+
+        setInterval(tick, 1000);
 
         // ---------- إدارة المشرفين ----------
         function watchAdmins() {
